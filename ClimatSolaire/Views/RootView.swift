@@ -27,7 +27,7 @@ struct RootView: View {
         TabView(selection: $selectedTab) {
             Tab("Réchauffement", systemImage: "thermometer.sun", value: AppTab.warming) {
                 FeatureScreen(title: "Réchauffement", color: AppTab.warming.color) {
-                    PlaceholderFeature(name: "Fonctionnalité 1")
+                    WarmingView()
                 }
             }
             Tab("Production", systemImage: "sun.max", value: AppTab.solar) {
@@ -135,7 +135,8 @@ struct FeatureScreen<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal)
-        .padding(.bottom, 4)
+        .padding(.vertical, 6)
+        .background(.bar)          // fond opaque : le contenu défile DESSOUS sans se mélanger
     }
 }
 
