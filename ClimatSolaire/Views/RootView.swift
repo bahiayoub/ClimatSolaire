@@ -58,6 +58,8 @@ struct RootView: View {
 
 /// Cadre commun aux quatre écrans : pile de navigation, titre, couleur,
 /// bouton « Favoris » (menu ☰) et bouton du lieu dans la barre d'outils.
+/// Écran commun aux 4 fonctionnalités : titre, pastille du lieu choisi,
+/// bouton Favoris, fond coloré et feuilles (choix du lieu, favoris).
 struct FeatureScreen<Content: View>: View {
     let title: String
     let color: Color
@@ -71,6 +73,8 @@ struct FeatureScreen<Content: View>: View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Pastille du lieu, toujours visible sous le titre.
+                .safeAreaInset(edge: .top) { placeChip }
                 .background(
                     LinearGradient(colors: [color.opacity(0.18), .clear],
                                    startPoint: .top, endPoint: .center)
@@ -83,30 +87,43 @@ struct FeatureScreen<Content: View>: View {
                             showsFavorites = true
                         }
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            showsPlacePicker = true
-                        } label: {
-                            Label(locationStore.selectedPlace?.name ?? "Choisir un lieu",
-                                  systemImage: "mappin.and.ellipse")
-                                .labelStyle(.titleAndIcon)
-                                .lineLimit(1)
-                                .frame(maxWidth: 200)
-                        }
-                    }
                 }
-                // Remplacées par les vraies vues à l'étape « choix du lieu » et « favoris ».
                 .sheet(isPresented: $showsPlacePicker) {
-                    Text("Choix du lieu : étape suivante")
+                    NavigationStack { PlaceSearchView() }
                 }
                 .sheet(isPresented: $showsFavorites) {
-                    Text("Favoris : étape suivante")
+                    NavigationStack {
+                        ContentUnavailableView("Favoris", systemImage: "star",
+                                               description: Text("À venir."))
+                    }
                 }
         }
     }
-}
 
-/// Contenu provisoire, remplacé par chaque fonctionnalité.
+    /// « 📍 Orléans ⌄ » : affiche le lieu choisi et ouvre le choix du lieu.
+    private var placeChip: some View {
+        Button {
+            showsPlacePicker = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.and.ellipse")
+                Text(locationStore.selectedPlace?.name ?? "Choisir un lieu")
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption.bold())
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(color.opacity(0.15), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.bottom, 4)
+    }
+}/// Contenu provisoire, remplacé par chaque fonctionnalité.
 struct PlaceholderFeature: View {
     let name: String
     @Environment(LocationStore.self) private var locationStore
