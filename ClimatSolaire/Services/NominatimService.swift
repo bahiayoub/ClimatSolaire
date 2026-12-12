@@ -9,7 +9,7 @@ import Foundation
 
 /// Une proposition affichée dans la liste de recherche :
 /// le lieu (nom court + coordonnées) et l'adresse complète en sous-titre.
-struct PlaceSuggestion: Identifiable, Hashable {
+struct PlaceSuggestion: Identifiable, Hashable, Codable {
     let place: Place
     let detail: String
     var id: String { place.id }

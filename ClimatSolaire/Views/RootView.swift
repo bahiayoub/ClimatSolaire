@@ -1,10 +1,3 @@
-//
-//  RootView.swift
-//  ClimatSolaire
-//
-//  Created by tplocal on 12/12/2026.
-//
-
 import SwiftUI
 
 /// Les quatre onglets. `String` permet de mémoriser l'onglet avec @SceneStorage.
@@ -14,10 +7,10 @@ enum AppTab: String, Hashable {
     /// Couleur d'accent de chaque fonctionnalité.
     var color: Color {
         switch self {
-        case .warming: .pink      // chaleur
-        case .solar:   .orange    // soleil
-        case .payback: .green     // argent
-        case .fires:   .red       // feu
+        case .warming: .pink     // chaleur
+        case .solar:   .orange   // soleil
+        case .payback: .green    // argent
+        case .fires:   .red      // feu
         }
     }
 }
@@ -27,45 +20,51 @@ enum AppTab: String, Hashable {
 /// `.sidebarAdaptable` : barre d'onglets en bas sur iPhone, barre latérale possible sur iPad.
 struct RootView: View {
     @SceneStorage("selectedTab") private var selectedTab: AppTab = .warming
+    @Environment(LocationStore.self) private var locationStore
+    @State private var locationManager = LocationManager()
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab("Réchauffement", systemImage: "thermometer.sun", value: .warming) {
+            Tab("Réchauffement", systemImage: "thermometer.sun", value: AppTab.warming) {
                 FeatureScreen(title: "Réchauffement", color: AppTab.warming.color) {
                     PlaceholderFeature(name: "Fonctionnalité 1")
                 }
             }
-            Tab("Production", systemImage: "sun.max", value: .solar) {
-                FeatureScreen(title: "Production solaire", color: AppTab.solar.color) {
+            Tab("Production", systemImage: "sun.max", value: AppTab.solar) {
+                FeatureScreen(title: "Production", color: AppTab.solar.color) {
                     PlaceholderFeature(name: "Fonctionnalité 2")
                 }
             }
-            Tab("Rentabilité", systemImage: "eurosign.circle", value: .payback) {
+            Tab("Rentabilité", systemImage: "eurosign.circle", value: AppTab.payback) {
                 FeatureScreen(title: "Rentabilité", color: AppTab.payback.color) {
                     PlaceholderFeature(name: "Fonctionnalité 3")
                 }
             }
-            Tab("Feux", systemImage: "flame", value: .fires) {
-                FeatureScreen(title: "Feux de forêt", color: AppTab.fires.color) {
+            Tab("Feux", systemImage: "flame", value: AppTab.fires) {
+                FeatureScreen(title: "Feux", color: AppTab.fires.color) {
                     PlaceholderFeature(name: "Fonctionnalité 4")
                 }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
         .tint(selectedTab.color)
+        // Lieu par défaut = position de l'appareil (si autorisé), au lancement (sujet 3.1).
+        .task {
+            await locationStore.useDeviceLocationIfNoPlace(locationManager: locationManager,
+                                                           geocoder: NominatimService())
+        }
     }
 }
 
-/// Cadre commun aux quatre écrans : pile de navigation, titre, couleur,
-/// bouton « Favoris » (menu ☰) et bouton du lieu dans la barre d'outils.
-/// Écran commun aux 4 fonctionnalités : titre, pastille du lieu choisi,
-/// bouton Favoris, fond coloré et feuilles (choix du lieu, favoris).
+/// Écran commun aux 4 fonctionnalités : titre, pastille du lieu choisi + étoile favori,
+/// bouton Favoris (☰), fond coloré et feuilles (choix du lieu, favoris).
 struct FeatureScreen<Content: View>: View {
     let title: String
     let color: Color
     @ViewBuilder let content: Content
 
     @Environment(LocationStore.self) private var locationStore
+    @Environment(FavoritesStore.self) private var favorites
     @State private var showsPlacePicker = false
     @State private var showsFavorites = false
 
@@ -82,6 +81,7 @@ struct FeatureScreen<Content: View>: View {
                 )
                 .navigationTitle(title)
                 .toolbar {
+                    // Bouton « hamburger » → écran de gestion des favoris (sujet 3.1).
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Favoris", systemImage: "line.3.horizontal") {
                             showsFavorites = true
@@ -89,58 +89,78 @@ struct FeatureScreen<Content: View>: View {
                     }
                 }
                 .sheet(isPresented: $showsPlacePicker) {
-                    NavigationStack { PlaceSearchView() }
+                    NavigationStack { PlacePickerView() }
                 }
                 .sheet(isPresented: $showsFavorites) {
-                    NavigationStack {
-                        ContentUnavailableView("Favoris", systemImage: "star",
-                                               description: Text("À venir."))
-                    }
+                    NavigationStack { FavoritesView() }
                 }
         }
     }
 
-    /// « 📍 Orléans ⌄ » : affiche le lieu choisi et ouvre le choix du lieu.
+    /// « 📍 Orléans ⌄  ☆ » : lieu choisi (ouvre le choix du lieu) + étoile favori.
     private var placeChip: some View {
-        Button {
-            showsPlacePicker = true
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "mappin.and.ellipse")
-                Text(locationStore.selectedPlace?.name ?? "Choisir un lieu")
-                    .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.caption.bold())
+        HStack(spacing: 8) {
+            Button {
+                showsPlacePicker = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "mappin.and.ellipse")
+                    Text(locationStore.selectedPlace?.name ?? "Choisir un lieu")
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.bold())
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(color)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(color.opacity(0.15), in: Capsule())
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(color.opacity(0.15), in: Capsule())
+            .buttonStyle(.plain)
+
+            if let place = locationStore.selectedPlace {
+                let isFavorite = favorites.contains(place)
+                Button {
+                    favorites.toggle(place)
+                } label: {
+                    Image(systemName: isFavorite ? "star.fill" : "star")
+                        .font(.title3)
+                        .foregroundStyle(.yellow)
+                        .padding(8)
+                        .background(Color.yellow.opacity(0.15), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
+            }
         }
-        .buttonStyle(.plain)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal)
         .padding(.bottom, 4)
     }
-}/// Contenu provisoire, remplacé par chaque fonctionnalité.
+}
+
+/// Contenu provisoire d'une fonctionnalité pas encore développée.
+/// Passe par StateView : « Aucun lieu choisi » tant qu'aucun lieu n'est sélectionné.
 struct PlaceholderFeature: View {
     let name: String
     @Environment(LocationStore.self) private var locationStore
 
     var body: some View {
         StateView(hasPlace: locationStore.selectedPlace != nil,
-                  state: LoadState.loaded(name),
-                  retry: {}) { text in
-            ContentUnavailableView(text, systemImage: "hammer",
+                  state: LoadState<String>.loaded(name),
+                  retry: {}) { name in
+            ContentUnavailableView(name, systemImage: "hammer",
                                    description: Text("À venir."))
         }
     }
 }
 
+// MARK: - Aperçus
+
 #Preview("Sans lieu") {
     RootView()
         .environment(LocationStore())
+        .environment(FavoritesStore())
 }
 
 #Preview("Avec un lieu") {
@@ -148,4 +168,5 @@ struct PlaceholderFeature: View {
     store.select(.orleans)
     return RootView()
         .environment(store)
+        .environment(FavoritesStore())
 }

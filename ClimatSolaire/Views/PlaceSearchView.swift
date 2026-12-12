@@ -1,49 +1,9 @@
-//
-//  PlaceSearchView.swift
-//  ClimatSolaire
-//
-//  Created by tplocal on 12/12/2026.
-//
-
 import SwiftUI
-
-// MARK: - Modèle de vue
-
-/// Gère la recherche de lieux : texte tapé + état de chargement.
-/// @Observable + @MainActor : règle du cours pour les view models.
-@MainActor @Observable
-final class PlaceSearchModel {
-    var query = ""
-    private(set) var state: LoadState<[PlaceSuggestion]> = .idle
-
-    private let service: any GeocodingService
-
-    init(service: any GeocodingService) {
-        self.service = service
-    }
-
-    func search() async {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { state = .idle; return }
-
-        state = .loading
-        do {
-            state = .loaded(try await service.search(text))
-        } catch is CancellationError {
-            state = .idle                      // nouvelle recherche lancée : pas d'erreur
-        } catch let error as NetworkError where error.isCancellation {
-            state = .idle
-        } catch {
-            state = .failed(error.localizedDescription)
-        }
-    }
-}
-
-// MARK: - Vue
 
 /// Recherche d'un lieu par son nom (Nominatim).
 /// La requête part à la VALIDATION (touche Entrée), pas à chaque lettre :
 /// c'est une règle d'usage de Nominatim.
+/// Vue « passive » (MVVM) : la logique est dans `PlaceSearchModel`.
 struct PlaceSearchView: View {
     @Environment(LocationStore.self) private var locationStore
     @Environment(\.dismiss) private var dismiss
@@ -53,7 +13,7 @@ struct PlaceSearchView: View {
     /// qui annule automatiquement la recherche précédente (cours, .task(id:)).
     @State private var searchCount = 0
 
-    init(service: any GeocodingService = NominatimService()) {
+    init(service: any GeocodingService) {
         _model = State(initialValue: PlaceSearchModel(service: service))
     }
 
