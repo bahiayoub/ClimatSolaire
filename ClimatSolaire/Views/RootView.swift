@@ -10,6 +10,16 @@ import SwiftUI
 /// Les quatre onglets. `String` permet de mémoriser l'onglet avec @SceneStorage.
 enum AppTab: String, Hashable {
     case warming, solar, payback, fires
+
+    /// Couleur d'accent de chaque fonctionnalité.
+    var color: Color {
+        switch self {
+        case .warming: .pink      // chaleur
+        case .solar:   .orange    // soleil
+        case .payback: .green     // argent
+        case .fires:   .red       // feu
+        }
+    }
 }
 
 /// Racine de l'application : TabView à la racine, une NavigationStack par onglet
@@ -21,34 +31,36 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Réchauffement", systemImage: "thermometer.sun", value: .warming) {
-                FeatureScreen(title: "Réchauffement") {
+                FeatureScreen(title: "Réchauffement", color: AppTab.warming.color) {
                     PlaceholderFeature(name: "Fonctionnalité 1")
                 }
             }
             Tab("Production", systemImage: "sun.max", value: .solar) {
-                FeatureScreen(title: "Production solaire") {
+                FeatureScreen(title: "Production solaire", color: AppTab.solar.color) {
                     PlaceholderFeature(name: "Fonctionnalité 2")
                 }
             }
             Tab("Rentabilité", systemImage: "eurosign.circle", value: .payback) {
-                FeatureScreen(title: "Rentabilité") {
+                FeatureScreen(title: "Rentabilité", color: AppTab.payback.color) {
                     PlaceholderFeature(name: "Fonctionnalité 3")
                 }
             }
             Tab("Feux", systemImage: "flame", value: .fires) {
-                FeatureScreen(title: "Feux de forêt") {
+                FeatureScreen(title: "Feux de forêt", color: AppTab.fires.color) {
                     PlaceholderFeature(name: "Fonctionnalité 4")
                 }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .tint(selectedTab.color)
     }
 }
 
-/// Cadre commun aux quatre écrans : pile de navigation, titre,
+/// Cadre commun aux quatre écrans : pile de navigation, titre, couleur,
 /// bouton « Favoris » (menu ☰) et bouton du lieu dans la barre d'outils.
 struct FeatureScreen<Content: View>: View {
     let title: String
+    let color: Color
     @ViewBuilder let content: Content
 
     @Environment(LocationStore.self) private var locationStore
@@ -58,6 +70,12 @@ struct FeatureScreen<Content: View>: View {
     var body: some View {
         NavigationStack {
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(
+                    LinearGradient(colors: [color.opacity(0.18), .clear],
+                                   startPoint: .top, endPoint: .center)
+                        .ignoresSafeArea()
+                )
                 .navigationTitle(title)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
