@@ -1,26 +1,30 @@
 import Foundation
 
-/// Toutes les constantes de l'application, regroupées ici (exigence du sujet).
-/// Un `enum` sans cas ne peut pas être instancié : il sert seulement d'espace de noms.
-/// Les constantes des calculs (solaire, finance) seront ajoutées avec F2 et F3,
-/// avec leur source et leur date en commentaire.
+/// Constantes de l'application, regroupées dans un fichier dédié (exigence du sujet).
 enum Constants {
-
     enum App {
         static let name = "ClimatSolaire"
-        /// À remplacer par l'adresse réelle de votre dépôt Git.
         static let repositoryURL = "https://github.com/bahiayoub/ClimatSolaire"
-        /// Identifie l'application auprès de Nominatim (politique d'usage d'OpenStreetMap).
         static let userAgent = "\(name)/1.0 (\(repositoryURL))"
     }
 
     enum Network {
-        /// Délai maximal d'une requête, en secondes.
         static let timeout: TimeInterval = 30
     }
 
     enum Climate {
-        /// Première année disponible dans NASA POWER.
         static let firstYear = 1981
+    }
+
+    /// Hypothèses du modèle de production solaire (F2), justifiées dans le README.
+    enum Solar {
+        /// Ratio de performance : ~20 % de pertes (température, onduleur, câbles, salissures).
+        static let performanceRatio = 0.80
+        /// Rendement d'un module photovoltaïque récent (monocristallin) : ~20 %
+        /// → 1 m² de panneau ≈ 0,20 kWc.
+        static let moduleEfficiency = 0.20
+        /// Installation résidentielle typique (exemple du sujet : 3 kWc).
+        static let defaultPeakPower = 3.0
+        static let defaultArea = 15.0
     }
 }

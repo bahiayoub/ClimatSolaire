@@ -1,10 +1,3 @@
-//
-//  PowerService.swift
-//  ClimatSolaire
-//
-//  Created by tplocal on 12/12/2026.
-//
-
 import Foundation
 
 /// Résultat accompagné de sa provenance (pour afficher « Données en cache »).
@@ -20,7 +13,7 @@ protocol ClimateService {
 }
 
 /// Réponse NASA POWER : properties.parameter.<NOM>.<clé> = valeur.
-/// Les clés ne sont pas fixes ("198101", "198113"…) → dictionnaire [String: Double] (sujet F1).
+/// Les clés ne sont pas fixes ("198101", "JAN"…) → dictionnaire [String: Double] (sujet F1).
 struct PowerResponse: Decodable {
     struct Properties: Decodable {
         let parameter: [String: [String: Double]]
@@ -79,4 +72,35 @@ struct PowerService: ClimateService {
     private static func coordinate(_ value: Double) -> String {
         String(format: "%.2f", value)
     }
+}   // ← fin de struct PowerService : le bloc F2 vient APRÈS cette accolade
+
+// MARK: - F2 : ensoleillement
+
+/// Contrat pour F2 (injectable → faux service en test).
+protocol SolarResourceService {
+    /// Ensoleillement moyen de chaque mois (climatologie NASA POWER).
+    func monthlyIrradiance(latitude: Double, longitude: Double) async throws -> CachedResult<[MonthlyIrradiance]>
 }
+
+extension PowerService: SolarResourceService {
+    /// ALLSKY_SFC_SW_DWN : rayonnement solaire reçu au sol, CIEL RÉEL (nuages compris),
+    /// sur une surface HORIZONTALE, en kWh/m²/jour. Temporalité « climatology » :
+    /// une moyenne pluriannuelle par mois (clés JAN…DEC, plus ANN).
+    func monthlyIrradiance(latitude: Double, longitude: Double) async throws -> CachedResult<[MonthlyIrradiance]> {
+        let query = [
+            URLQueryItem(name: "parameters", value: "ALLSKY_SFC_SW_DWN"),
+            URLQueryItem(name: "community", value: "RE"),
+            URLQueryItem(name: "latitude", value: Self.coordinate(latitude)),
+            URLQueryItem(name: "longitude", value: Self.coordinate(longitude)),
+            URLQueryItem(name: "format", value: "JSON"),
+        ]
+        let (response, fromCache) = try await fetch("climatology/point", query: query)
+        guard let values = response.properties.parameter["ALLSKY_SFC_SW_DWN"],
+              let months = SolarMath.monthlyIrradiance(from: values) else {
+            throw NetworkError.decoding(DecodingError.dataCorrupted(
+                .init(codingPath: [], debugDescription: "ALLSKY_SFC_SW_DWN absent ou incomplet")))
+        }
+        return CachedResult(value: months, fromCache: fromCache)
+    }
+}
+

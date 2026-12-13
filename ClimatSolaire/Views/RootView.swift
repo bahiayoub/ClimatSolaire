@@ -32,7 +32,7 @@ struct RootView: View {
             }
             Tab("Production", systemImage: "sun.max", value: AppTab.solar) {
                 FeatureScreen(title: "Production", color: AppTab.solar.color) {
-                    PlaceholderFeature(name: "Fonctionnalité 2")
+                    SolarView()
                 }
             }
             Tab("Rentabilité", systemImage: "eurosign.circle", value: AppTab.payback) {
@@ -162,6 +162,7 @@ struct PlaceholderFeature: View {
     RootView()
         .environment(LocationStore())
         .environment(FavoritesStore())
+        .environment(InstallationStore())
 }
 
 #Preview("Avec un lieu") {
@@ -170,4 +171,5 @@ struct PlaceholderFeature: View {
     return RootView()
         .environment(store)
         .environment(FavoritesStore())
+        .environment(InstallationStore())
 }

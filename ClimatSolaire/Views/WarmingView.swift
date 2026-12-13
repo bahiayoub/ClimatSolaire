@@ -195,7 +195,7 @@ struct WarmingView: View {
 }
 
 /// Une petite tuile de mesure.
-private struct MeasureTile: View {
+ struct MeasureTile: View {
     let title: String
     let value: String
     let caption: String
