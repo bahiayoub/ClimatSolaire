@@ -67,6 +67,7 @@ struct FeatureScreen<Content: View>: View {
     @Environment(FavoritesStore.self) private var favorites
     @State private var showsPlacePicker = false
     @State private var showsFavorites = false
+    @State private var showsSources = false
 
     var body: some View {
         NavigationStack {
@@ -87,12 +88,21 @@ struct FeatureScreen<Content: View>: View {
                             showsFavorites = true
                         }
                     }
+                    // Sources des données et hypothèses de calcul (exigé par le sujet).
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Sources", systemImage: "info.circle") {
+                            showsSources = true
+                        }
+                    }
                 }
                 .sheet(isPresented: $showsPlacePicker) {
                     NavigationStack { PlacePickerView() }
                 }
                 .sheet(isPresented: $showsFavorites) {
                     NavigationStack { FavoritesView() }
+                }
+                .sheet(isPresented: $showsSources) {
+                    NavigationStack { SourcesView() }
                 }
         }
     }
