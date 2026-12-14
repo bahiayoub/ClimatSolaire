@@ -1,0 +1,4 @@
+// Configuration commune (versionnée).
+// La clé NASA FIRMS est lue dans Secrets.xcconfig, NON versionné (voir README).
+FIRMS_MAP_KEY =
+#include? "Secrets.xcconfig"
