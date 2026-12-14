@@ -37,7 +37,7 @@ struct RootView: View {
             }
             Tab("Rentabilité", systemImage: "eurosign.circle", value: AppTab.payback) {
                 FeatureScreen(title: "Rentabilité", color: AppTab.payback.color) {
-                    PlaceholderFeature(name: "Fonctionnalité 3")
+                    PaybackView()
                 }
             }
             Tab("Feux", systemImage: "flame", value: AppTab.fires) {
