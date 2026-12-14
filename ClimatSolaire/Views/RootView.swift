@@ -42,7 +42,7 @@ struct RootView: View {
             }
             Tab("Feux", systemImage: "flame", value: AppTab.fires) {
                 FeatureScreen(title: "Feux", color: AppTab.fires.color) {
-                    PlaceholderFeature(name: "Fonctionnalité 4")
+                    FireView()
                 }
             }
         }
@@ -140,21 +140,6 @@ struct FeatureScreen<Content: View>: View {
     }
 }
 
-/// Contenu provisoire d'une fonctionnalité pas encore développée.
-/// Passe par StateView : « Aucun lieu choisi » tant qu'aucun lieu n'est sélectionné.
-struct PlaceholderFeature: View {
-    let name: String
-    @Environment(LocationStore.self) private var locationStore
-
-    var body: some View {
-        StateView(hasPlace: locationStore.selectedPlace != nil,
-                  state: LoadState<String>.loaded(name),
-                  retry: {}) { name in
-            ContentUnavailableView(name, systemImage: "hammer",
-                                   description: Text("À venir."))
-        }
-    }
-}
 
 // MARK: - Aperçus
 
