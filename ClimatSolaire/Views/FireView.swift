@@ -25,7 +25,11 @@ struct FireView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         warning
-                        settings
+                        SheetButton(title: "Zone et période",
+                                    summary: "\(model.radiusKm.fr(0)) km · \(model.periodText) · confiance \(model.minimumConfidence.label.lowercased()) et +",
+                                    icon: "slider.horizontal.3", color: .red) {
+                            settings
+                        }
                         // Les réglages restent visibles pendant le chargement ou en cas d'erreur.
                         StateView(hasPlace: true, state: model.state, retry: { await reload() }) { all in
                             results(model.detections(in: all, around: place), place: place)
@@ -33,6 +37,7 @@ struct FireView: View {
                         .frame(minHeight: 200)
                     }
                     .padding()
+                    .readableWidth()
                 }
             } else {
                 StateView(hasPlace: false, state: LoadState<Void>.idle, retry: {}) { _ in EmptyView() }
@@ -80,6 +85,7 @@ struct FireView: View {
                 }
             }
             .pickerStyle(.segmented)
+            .sensoryFeedback(.selection, trigger: model.radiusKm)
 
             DatePicker("Du", selection: $model.startDate, in: model.startRange, displayedComponents: .date)
             DatePicker("Au", selection: $model.endDate, in: model.endRange, displayedComponents: .date)
@@ -105,34 +111,41 @@ struct FireView: View {
     private func results(_ detections: [FireDetection], place: Place) -> some View {
         let summary = model.summary(of: detections)
         VStack(alignment: .leading, spacing: 16) {
-            answerCard(count: summary.count, place: place)
+            answerCard(count: summary.count, place: place,
+                       markers: model.markers(for: detections))
             measures(summary)
-            map(model.markers(for: detections), total: summary.count, place: place)
             if !summary.perDay.isEmpty {
                 histogram(summary)
             }
-            methodNote
+            SheetButton(title: "Comment c'est calculé ?",
+                        summary: "Zone, découpage en tranches de 5 jours, données NRT / SP",
+                        icon: "function", color: .red) {
+                methodNote
+            }
         }
     }
 
-    /// La réponse en une phrase.
-    private func answerCard(count: Int, place: Place) -> some View {
-        Label {
-            Text(model.answer(count: count, placeName: place.name))
-                .font(.headline)
-        } icon: {
-            Image(systemName: count == 0 ? "checkmark.shield.fill" : "flame.fill")
-                .font(.title)
-                .foregroundStyle(count == 0 ? .green : .red)
+    /// Héros : la carte des détections en grand + leur nombre + réponse en une phrase.
+    private func answerCard(count: Int, place: Place, markers: [FireDetection]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HeroCard(value: "\(count)",
+                     caption: count > 1 ? "points chauds" : "point chaud",
+                     sentence: model.answer(count: count, placeName: place.name),
+                     color: count == 0 ? .green : .red) {
+                map(markers, place: place)
+            }
+            legend
+            if count > markers.count {
+                Text("Seules les \(markers.count) détections les plus puissantes sont dessinées (sur \(count)).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.red.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Chiffres clés.
     private func measures(_ summary: FireSummary) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        TileGrid {
             MeasureTile(title: "Détections",
                         value: "\(summary.count)",
                         caption: "dans le cercle de \(model.radiusKm.fr(0)) km",
@@ -155,35 +168,24 @@ struct FireView: View {
     }
 
     /// Carte : cercle de recherche + un MapCircle par détection (couleur = confiance, taille = FRP).
-    private func map(_ markers: [FireDetection], total: Int, place: Place) -> some View {
+    private func map(_ markers: [FireDetection], place: Place) -> some View {
         let span = model.radiusKm * 2_400    // diamètre du cercle + marge, en mètres
-        return VStack(alignment: .leading, spacing: 8) {
-            Text("Carte des détections")
-                .font(.subheadline.bold())
-            Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate,
-                                                            latitudinalMeters: span,
-                                                            longitudinalMeters: span))) {
-                MapCircle(center: place.coordinate, radius: model.radiusKm * 1_000)
-                    .foregroundStyle(.red.opacity(0.06))
-                    .stroke(.red.opacity(0.6), lineWidth: 1.5)
-                Marker(place.name, systemImage: "mappin", coordinate: place.coordinate)
-                    .tint(.blue)
-                ForEach(markers) { detection in
-                    MapCircle(center: detection.coordinate, radius: markerRadius(detection))
-                        .foregroundStyle(color(for: detection.confidence).opacity(0.75))
-                }
-            }
-            .id("\(place.id)-\(model.radiusKm)")      // recentre la carte si le lieu ou le rayon change
-            .frame(height: 320)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-
-            legend
-            if total > markers.count {
-                Text("Seules les \(markers.count) détections les plus puissantes sont dessinées (sur \(total)).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        return Map(initialPosition: .region(MKCoordinateRegion(center: place.coordinate,
+                                                               latitudinalMeters: span,
+                                                               longitudinalMeters: span))) {
+            MapCircle(center: place.coordinate, radius: model.radiusKm * 1_000)
+                .foregroundStyle(.red.opacity(0.06))
+                .stroke(.red.opacity(0.6), lineWidth: 1.5)
+            Marker(place.name, systemImage: "mappin", coordinate: place.coordinate)
+                .tint(.blue)
+            ForEach(markers) { detection in
+                MapCircle(center: detection.coordinate, radius: markerRadius(detection))
+                    .foregroundStyle(color(for: detection.confidence).opacity(0.75))
             }
         }
+        .id("\(place.id)-\(model.radiusKm)")      // recentre la carte si le lieu ou le rayon change
+        .frame(height: 300)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
     }
 
     /// Rayon du cercle dessiné : proportionnel à la taille de la carte, grossi selon la FRP.

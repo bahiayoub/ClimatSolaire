@@ -31,11 +31,20 @@ struct PaybackView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     answerCard(result)
                     measures(result, tariff: data.tariff)
-                    assumptionsEditor
+                    SheetButton(title: "Vos hypothèses",
+                                summary: "\(model.investment(peakPowerKWc: installation.effectivePeakPower).fr(0)) € · autoconsommation \((model.selfConsumptionRate * 100).fr(0)) % · prix \((model.priceGrowth * 100).fr(0, signed: true)) %/an",
+                                icon: "slider.horizontal.3", color: .green) {
+                        assumptionsEditor
+                    }
                     gainsChart(result)
-                    methodNote(tariff: data.tariff)
+                    SheetButton(title: "Comment c'est calculé ?",
+                                summary: "Simulation année par année sur \(Constants.Payback.horizonYears) ans",
+                                icon: "function", color: .green) {
+                        methodNote(tariff: data.tariff)
+                    }
                 }
                 .padding()
+                .readableWidth()
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -52,24 +61,19 @@ struct PaybackView: View {
 
     // MARK: - Morceaux d'écran
 
-    /// La réponse en une phrase.
+    /// Héros : anneau du temps de retour + gain annuel + réponse en une phrase.
     private func answerCard(_ result: PaybackResult) -> some View {
-        Label {
-            Text(model.answer(for: result))
-                .font(.headline)
-        } icon: {
-            Image(systemName: "eurosign.circle.fill")
-                .font(.title)
-                .foregroundStyle(.green)
+        HeroCard(value: "\(result.firstYear.gain.fr(0)) €",
+                 caption: "de gain la 1re année",
+                 sentence: model.answer(for: result),
+                 color: .green) {
+            PaybackRing(paybackYears: result.paybackYears, horizon: Constants.Payback.horizonYears)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Le minimum exigé (temps de retour, gain annuel) + le contexte.
     private func measures(_ result: PaybackResult, tariff: ElectricityTariff) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        TileGrid {
             MeasureTile(title: "Temps de retour",
                         value: result.paybackYears.map { "\($0.fr(1)) ans" }
                                ?? "> \(Constants.Payback.horizonYears) ans",

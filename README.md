@@ -14,6 +14,9 @@ Pour un lieu choisi par l'utilisateur, l'application répond à quatre questions
 | Rentabilité | En combien d'années une installation serait-elle rentabilisée ? | CRE (data.gouv.fr) + NASA POWER |
 | Feux | Y a-t-il eu des feux autour de ce lieu sur une période donnée ? | NASA FIRMS (VIIRS NOAA-20) |
 
+En plus, un onglet d'accueil **« Mon lieu »** réunit les 4 réponses en un coup d'œil et permet de
+**partager une fiche du lieu** en image (voir « Fonctionnalité supplémentaire »).
+
 ## Environnement
 
 - **Interface :** SwiftUI (aucun storyboard).
@@ -59,14 +62,16 @@ MVVM, avec des services injectables pour pouvoir tester sans réseau :
 ```
 ClimatSolaire/
 ├── Calculations/   Calculs purs, sans SwiftUI ni réseau (ClimateMath, SolarMath, PaybackMath, FireMath)
-├── Common/         Composants partagés (LoadState, StateView, SourceFooter, CacheToast)
+├── Common/         Composants partagés (LoadState, StateView, SourceFooter, CacheToast,
+│                   HeroCard, SheetButton, TileGrid)
 ├── Config/         Constantes (toutes les hypothèses) et lecture de la clé (Secrets)
 ├── Models/         Place
 ├── Networking/     APIClient générique, HTTPClient (protocole), NetworkError, RateLimiter
 ├── Services/       Accès aux API derrière des protocoles (PowerService, NominatimService,
 │                   TariffService, FireService, LocationManager) + PowerCache
 ├── Stores/         État partagé entre écrans (lieu choisi, favoris, installation)
-├── ViewModels/     Un @Observable par écran (Warming, Solar, Payback, Fire, PlacePicker, PlaceSearch)
+├── ViewModels/     Un @Observable par écran (Overview, Warming, Solar, Payback, Fire, PlacePicker,
+│                   PlaceSearch)
 └── Views/          Vues SwiftUI passives
 ```
 
@@ -168,6 +173,26 @@ API « area » de NASA FIRMS, capteur VIIRS du satellite NOAA-20 (pixels de 375 
   puissantes), histogramme par jour et filtre par confiance.
 - Un avertissement rappelle qu'**une détection est un pixel anormalement chaud, pas forcément un
   incendie** (brûlage agricole, torchère, site industriel…).
+
+## Fonctionnalité supplémentaire : « Mon lieu » et fiche partageable
+
+- **Accueil « Mon lieu » :** 4 grandes tuiles (réchauffement, production, temps de retour, feux),
+  chacune avec un mini-visuel ; toucher une tuile ouvre l'onglet détaillé. `OverviewModel` ne
+  refait aucun calcul : il réutilise les 4 view models des fonctionnalités. Les 4 chargements sont
+  lancés en parallèle (une `.task(id:)` par fonctionnalité, annulée si le lieu change).
+- **Fiche partageable :** la fiche du lieu (bandes climatiques + 4 réponses + sources) est dessinée
+  en image avec `ImageRenderer`, puis partagée avec `ShareLink` (Messages, Mail, Photos…).
+
+## Interface
+
+- Chaque onglet s'ouvre sur une **carte « héros »** (`HeroCard`) : un visuel propre à la
+  fonctionnalité (**bandes du réchauffement** d'Ed Hawkins, une bande par année du bleu au rouge ;
+  soleil animé ; anneau du temps de retour ; carte des feux), puis le chiffre clé et la réponse en
+  une phrase.
+- Écrans allégés : réglages et explications de méthode s'ouvrent dans une feuille (`SheetButton`)
+  dont la ligne affiche un résumé des valeurs choisies.
+- Tuiles en verre dépoli, chiffres animés (`contentTransition(.numericText())`), retours haptiques
+  (`sensoryFeedback`), 2 colonnes sur iPhone et 4 sur iPad, largeur de lecture limitée sur iPad.
 
 ## Hypothèses
 

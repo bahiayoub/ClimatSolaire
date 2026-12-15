@@ -33,12 +33,21 @@ struct SolarView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     answerCard(estimate)
-                    installationEditor
+                    SheetButton(title: "Votre installation",
+                                summary: "\(installation.effectivePeakPower.fr(1)) kWc · touchez pour modifier (kWc ou m²)",
+                                icon: "square.grid.3x3.fill", color: .orange) {
+                        installationEditor
+                    }
                     measures(estimate)
                     productionChart(estimate)
-                    methodNote
+                    SheetButton(title: "Comment c'est calculé ?",
+                                summary: "Puissance × ensoleillement × jours × pertes",
+                                icon: "function", color: .orange) {
+                        methodNote
+                    }
                 }
                 .padding()
+                .readableWidth()
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -55,19 +64,18 @@ struct SolarView: View {
 
     // MARK: - Morceaux d'écran
 
-    /// La réponse en une phrase.
+    /// Héros : soleil animé + production annuelle + réponse en une phrase.
     private func answerCard(_ estimate: SolarEstimate) -> some View {
-        Label {
-            Text(model.answer(for: estimate, placeName: locationStore.selectedPlace?.name ?? "ce lieu"))
-                .font(.headline)
-        } icon: {
+        HeroCard(value: "\(estimate.annualKWh.fr(0)) kWh",
+                 caption: "par an",
+                 sentence: model.answer(for: estimate, placeName: locationStore.selectedPlace?.name ?? "ce lieu"),
+                 color: .orange) {
             Image(systemName: "sun.max.fill")
-                .font(.title)
-                .foregroundStyle(.orange)
+                .font(.system(size: 52))
+                .symbolRenderingMode(.multicolor)
+                .symbolEffect(.pulse, options: .repeating)
+                .accessibilityHidden(true)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Saisie de l'installation : en kWc OU en m² (sujet F2).
@@ -109,7 +117,7 @@ struct SolarView: View {
 
     /// Chiffres clés.
     private func measures(_ estimate: SolarEstimate) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        TileGrid {
             MeasureTile(title: "Production annuelle",
                         value: "\(estimate.annualKWh.fr(0)) kWh",
                         caption: "par an, pertes comprises",

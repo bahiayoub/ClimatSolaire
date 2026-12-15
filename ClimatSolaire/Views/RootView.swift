@@ -2,11 +2,12 @@ import SwiftUI
 
 /// Les quatre onglets. `String` permet de mémoriser l'onglet avec @SceneStorage.
 enum AppTab: String, Hashable {
-    case warming, solar, payback, fires
+    case overview, warming, solar, payback, fires
 
     /// Couleur d'accent de chaque fonctionnalité.
     var color: Color {
         switch self {
+        case .overview: .indigo  // accueil
         case .warming: .pink     // chaleur
         case .solar:   .orange   // soleil
         case .payback: .green    // argent
@@ -19,12 +20,17 @@ enum AppTab: String, Hashable {
 /// (règle du cours, chap. 6.1). Syntaxe `Tab(...)` d'iOS 18.
 /// `.sidebarAdaptable` : barre d'onglets en bas sur iPhone, barre latérale possible sur iPad.
 struct RootView: View {
-    @SceneStorage("selectedTab") private var selectedTab: AppTab = .warming
+    @SceneStorage("selectedTab") private var selectedTab: AppTab = .overview
     @Environment(LocationStore.self) private var locationStore
     @State private var locationManager = LocationManager()
 
     var body: some View {
         TabView(selection: $selectedTab) {
+            Tab("Mon lieu", systemImage: "square.grid.2x2", value: AppTab.overview) {
+                FeatureScreen(title: "Mon lieu", color: AppTab.overview.color) {
+                    OverviewView { selectedTab = $0 }     // une tuile touchée ouvre son onglet
+                }
+            }
             Tab("Réchauffement", systemImage: "thermometer.sun", value: AppTab.warming) {
                 FeatureScreen(title: "Réchauffement", color: AppTab.warming.color) {
                     WarmingView()

@@ -41,15 +41,21 @@ struct WarmingView: View {
                         ForEach(WarmingDisplay.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    .sensoryFeedback(.selection, trigger: display)    // petit retour haptique
 
                     switch display {
                     case .cards: yearCards(summary)
                     case .chart: temperatureChart(summary)
                     }
 
-                    methodNote
+                    SheetButton(title: "Comment c'est calculé ?",
+                                summary: "Droite de tendance et comparaison des décennies",
+                                icon: "function", color: .pink) {
+                        methodNote
+                    }
                 }
                 .padding()
+                .readableWidth()
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -67,25 +73,20 @@ struct WarmingView: View {
 
     // MARK: - Morceaux d'écran
 
-    /// La réponse en une phrase.
+    /// Héros : bandes climatiques + réchauffement total + réponse en une phrase.
     private func answerCard(_ summary: WarmingSummary) -> some View {
-        Label {
-            Text(model.answer(for: summary, placeName: locationStore.selectedPlace?.name ?? "ce lieu"))
-                .font(.headline)
-        } icon: {
-            Image(systemName: "thermometer.sun.fill")
-                .font(.title)
-                .foregroundStyle(.pink)
+        HeroCard(value: "\(summary.totalChange.fr(1, signed: true)) °C",
+                 caption: "depuis \(summary.firstYear)",
+                 sentence: model.answer(for: summary, placeName: locationStore.selectedPlace?.name ?? "ce lieu"),
+                 color: .pink) {
+            ClimateStripes(summary: summary)
         }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.pink.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Les deux mesures du sujet + années extrêmes.
     private func measures(_ summary: WarmingSummary) -> some View {
         let decades = summary.decadeComparison
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        return TileGrid {
             MeasureTile(title: "Tendance",
                         value: "\(summary.trend.perDecade.fr(2, signed: true)) °C",
                         caption: "par décennie (droite de tendance)",
@@ -118,7 +119,7 @@ struct WarmingView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
-                .foregroundStyle(.white)
+                .foregroundStyle(Self.textColor(for: summary.relativeWarmth(of: year)))
                 .background(Self.color(for: summary.relativeWarmth(of: year)),
                             in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityElement(children: .combine)
@@ -137,7 +138,7 @@ struct WarmingView: View {
                         .foregroundStyle(.pink)
                     PointMark(x: .value("Année", year.year),
                               y: .value("Température", year.celsius))
-                        .foregroundStyle(Self.color(for: summary.relativeWarmth(of: year)))
+                        .foregroundStyle(.pink)
                 }
                 ForEach([summary.firstYear, summary.lastYear], id: \.self) { year in
                     LineMark(x: .value("Année", year),
@@ -182,20 +183,26 @@ struct WarmingView: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 
-    /// Bleu (année la plus froide) → rouge (année la plus chaude).
-    /// Bleu (année la plus froide) → rouge (année la plus chaude).
-    /// Bleu (année la plus froide) → orange → rouge (année la plus chaude),
-    /// à la manière des « bandes du réchauffement » des climatologues.
-    /// `mix(with:by:)` (iOS 18) mélange deux couleurs.
-    /// Bleu (année la plus froide) → violet → rouge (année la plus chaude) :
-    /// on fait tourner la teinte de 0,62 (bleu) à 1,0 (rouge) sans passer par le vert.
+    /// Palette des « bandes du réchauffement » (Ed Hawkins) :
+    /// bleu foncé (année la plus froide) → blanc cassé → rouge foncé (année la plus chaude).
+    /// `mix(with:by:)` (iOS 18) mélange deux couleurs dans la proportion donnée.
     static func color(for warmth: Double) -> Color {
-        Color(hue: 0.62 + 0.38 * warmth, saturation: 0.75, brightness: 0.85)
+        let cold = Color(red: 0.03, green: 0.19, blue: 0.42)
+        let neutral = Color(red: 0.97, green: 0.95, blue: 0.93)
+        let hot = Color(red: 0.60, green: 0.05, blue: 0.08)
+        return warmth < 0.5
+            ? cold.mix(with: neutral, by: warmth * 2)
+            : neutral.mix(with: hot, by: (warmth - 0.5) * 2)
+    }
+
+    /// Texte lisible sur cette couleur : noir sur les teintes claires du milieu, blanc sinon.
+    static func textColor(for warmth: Double) -> Color {
+        abs(warmth - 0.5) < 0.25 ? .black : .white
     }
 }
 
-/// Une petite tuile de mesure.
- struct MeasureTile: View {
+/// Une petite tuile de mesure (fond verre dépoli teinté, chiffre en police arrondie).
+struct MeasureTile: View {
     let title: String
     let value: String
     let caption: String
@@ -208,14 +215,18 @@ struct WarmingView: View {
                 .font(.caption.bold())
                 .foregroundStyle(color)
             Text(value)
-                .font(.title2.bold().monospacedDigit())
+                .font(.system(.title2, design: .rounded).bold().monospacedDigit())
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
             Text(caption)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .glassCard(tint: color, cornerRadius: 14)
+        .animation(.smooth, value: value)
     }
 }
 
